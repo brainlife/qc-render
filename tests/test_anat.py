@@ -51,3 +51,9 @@ def test_cli_end_to_end_writes_qc_json_within_budget(job, templates):
     assert [i["file"] for i in q["items"]] == ["slices.png", "template.png"] and q["skipped"] == []
     assert sum(p.stat().st_size for p in job.qc_dir.glob("*.png")) <= 600_000
     assert json.loads((job.vdir / "product.json").read_text())["warnings"] == []
+
+
+def test_cli_with_dot_from_the_validator_dir(job, templates, monkeypatch):
+    monkeypatch.chdir(job.vdir)
+    assert main(["anat", "."]) == 0
+    assert (job.qc_dir / "template.png").exists()

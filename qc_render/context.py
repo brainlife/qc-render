@@ -35,7 +35,7 @@ def _read_json(path: Path) -> dict | None:
 
 
 def load_context(vdir: Path) -> Context:
-    vdir = Path(vdir)
+    vdir = Path(vdir).resolve()   # the validator passes "."; its parent is the instance dir
     vconfig = _read_json(vdir / "config.json") or {}
     task_id = ((vconfig.get("_inputs") or [{}])[0]).get("task_id")
     app_dir = vdir.parent / task_id if task_id else None
