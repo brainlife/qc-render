@@ -34,3 +34,20 @@ def test_cuts_follow_a_flipped_affine():
 def test_head_box_ignores_background():
     lo, hi = head_box(ellipsoid(shape=(80, 100, 90), radii=(0.2, 0.2, 0.2)))
     assert (hi - lo).max() < 0.5 * 100 * 2
+
+
+def test_cuts_stay_above_and_behind_the_eyes_with_a_neck_in_view():
+    from conftest import head_with_neck_and_eyes
+    img, eye_top_z, eye_back_y = head_with_neck_and_eyes(vox=2.0)
+    c = safe_cuts(img)
+    assert min(c["z"]) > eye_top_z + 10          # axial cuts clear the eyes by at least 1 cm
+    assert max(c["y"]) < eye_back_y - 10         # coronal cuts stay behind them
+
+
+def test_no_cuts_without_a_real_orientation():
+    import pytest
+    img = ellipsoid()
+    img.header.set_sform(None, code=0)
+    img.header.set_qform(None, code=0)
+    with pytest.raises(ValueError, match="orientation"):
+        safe_cuts(img)

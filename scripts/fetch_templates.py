@@ -1,14 +1,9 @@
-"""Build time: write every template in qc_render.templates.TEMPLATES into $QC_TEMPLATE_DIR (default /opt/templates).
-
-MNI152_1mm/2mm come from nilearn's bundled MNI152 (ICBM152 2009) at 1 and 2 mm; MNI152NLin2009cAsym and
-MNI152NLin6Asym (res-01, with brain masks) from TemplateFlow. HCP_MNI is MNI152NLin6Asym, the space the HCP
-pipelines' MNI152 is in; for an outline overlay the resolution difference does not matter.
-"""
+"""Build time: fetch every file in qc_render.templates.TEMPLATES from TemplateFlow into $QC_TEMPLATE_DIR
+(default /opt/templates). Names that share a file (MNI152_1mm, HCP_MNI and MNI152NLin6Asym) are fetched once."""
 import shutil
 import sys
 
-import nibabel as nib
-from nilearn import datasets
+import templateflow.api as tf
 
 from qc_render.templates import TEMPLATES, template_dir
 
@@ -16,19 +11,15 @@ from qc_render.templates import TEMPLATES, template_dir
 def main():
     out = template_dir()
     out.mkdir(parents=True, exist_ok=True)
-    for res in (1, 2):
-        nib.save(datasets.load_mni152_template(resolution=res), out / TEMPLATES[f"MNI152_{res}mm"])
-        nib.save(datasets.load_mni152_brain_mask(resolution=res), out / TEMPLATES[f"MNI152_{res}mm_mask"])
-    import templateflow.api as tf
-    for space in ("MNI152NLin2009cAsym", "MNI152NLin6Asym"):
-        shutil.copy(tf.get(space, resolution=1, desc=None, suffix="T1w"), out / TEMPLATES[space])
-        shutil.copy(tf.get(space, resolution=1, desc="brain", suffix="mask"), out / TEMPLATES[f"{space}_mask"])
-    shutil.copy(out / TEMPLATES["MNI152NLin6Asym"], out / TEMPLATES["HCP_MNI"])
-    shutil.copy(out / TEMPLATES["MNI152NLin6Asym_mask"], out / TEMPLATES["HCP_MNI_mask"])
-    missing = [f for f in TEMPLATES.values() if not (out / f).exists()]
+    for fname in sorted(set(TEMPLATES.values())):
+        space = fname.split("_")[0][len("tpl-"):]
+        res = int(fname.split("res-")[1][:2])
+        desc, suffix = ("brain", "mask") if fname.endswith("_desc-brain_mask.nii.gz") else (None, "T1w")
+        shutil.copy(tf.get(space, resolution=res, desc=desc, suffix=suffix), out / fname)
+    missing = [f for f in set(TEMPLATES.values()) if not (out / f).exists()]
     if missing:
         sys.exit(f"missing templates: {missing}")
-    print(f"{len(TEMPLATES)} templates in {out}")
+    print(f"{len(set(TEMPLATES.values()))} template files for {len(TEMPLATES)} names in {out}")
 
 
 if __name__ == "__main__":

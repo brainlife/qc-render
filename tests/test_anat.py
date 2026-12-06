@@ -57,3 +57,36 @@ def test_cli_with_dot_from_the_validator_dir(job, templates, monkeypatch):
     monkeypatch.chdir(job.vdir)
     assert main(["anat", "."]) == 0
     assert (job.qc_dir / "template.png").exists()
+
+
+def test_output_space_differs_from_the_apps_template(job, templates):
+    vcfg = json.loads((job.vdir / "config.json").read_text())
+    vcfg["_inputs"][0]["meta"] = {"Space": "T1w"}
+    vcfg["_inputs"][0]["tags"] = ["space-T1w"]
+    (job.vdir / "config.json").write_text(json.dumps(vcfg))
+    items, skipped = render_anat(load_context(job.vdir), job.qc_dir)
+    assert [i.file for i in items] == ["slices.png"]
+    assert "comparison skipped: output space T1w differs from template MNI152_1mm" in skipped
+
+
+def test_unreadable_input_keeps_the_output_qc(job, templates):
+    job.make_bet_like()
+    job.set_app_config(input="../stagingtask/ds1")           # a directory, not a file
+    items, skipped = render_anat(load_context(job.vdir), job.qc_dir)
+    assert [i.file for i in items] == ["slices.png"] and any(s.startswith("comparison skipped: the App's input") for s in skipped)
+
+
+def test_4d_input_keeps_the_output_qc_and_names_the_input(job, templates):
+    import nibabel as nib
+    import numpy as np
+    job.make_bet_like()
+    out = nib.load(job.output_t1)
+    nib.save(nib.Nifti1Image(np.stack([out.get_fdata()] * 2, -1), out.affine), job.staging_t1)
+    items, skipped = render_anat(load_context(job.vdir), job.qc_dir)
+    assert [i.file for i in items] == ["slices.png"] and any("input" in s and "4D" in s for s in skipped)
+
+
+def test_template_value_that_is_not_text_is_ignored(job, templates):
+    job.set_app_config(template=["MNI152_1mm"])
+    items, skipped = render_anat(load_context(job.vdir), job.qc_dir)
+    assert [i.file for i in items] == ["slices.png"]

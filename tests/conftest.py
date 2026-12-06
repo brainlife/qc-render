@@ -20,6 +20,21 @@ def ellipsoid(shape=(80, 100, 90), vox=2.0, origin=(0.0, 0.0, 0.0), radii=(0.38,
     return nib.Nifti1Image(data, aff)
 
 
+def head_with_neck_and_eyes(vox=1.0):
+    """256 mm field of view: a 150 mm-tall head on a neck, with two eyes low and in front (RAS). Returns the image
+    and the world z of the top of the eyes and the world y of the back of the eyes."""
+    shape = (int(180 / vox), int(256 / vox), int(256 / vox))
+    aff = np.diag([vox, vox, vox, 1.0]); aff[:3, 3] = [-90.0, -128.0, -128.0]
+    x, y, z = [nib.affines.apply_affine(aff, np.indices(shape).reshape(3, -1).T).T[i].reshape(shape) for i in range(3)]
+    head = (x / 72) ** 2 + ((y - 0) / 92) ** 2 + ((z - 40) / 75) ** 2 <= 1       # vertex at z = 115
+    neck = (x / 40) ** 2 + ((y + 10) / 40) ** 2 <= 1
+    neck &= (z < 0) & (z > -128)
+    eyes = ((np.abs(x) - 32) / 12) ** 2 + ((y - 75) / 12) ** 2 + ((z - 30) / 12) ** 2 <= 1
+    data = np.where(head | neck, 800.0, 0.0).astype(np.float32)
+    data[eyes] = 1500.0
+    return nib.Nifti1Image(data, aff), 30.0 + 12.0, 75.0 - 12.0
+
+
 @dataclass
 class Job:
     root: Path

@@ -10,10 +10,14 @@ from .templates import TEMPLATES
 
 def resolve_template(ctx: Context, output_meta: dict, tags: list[str]) -> tuple[str | None, str | None]:
     """(template name, skip note). Order: the App's `template`/`space`, the output's meta Space, a `space-*` tag."""
+    text = lambda v: v if isinstance(v, str) and v else None  # noqa: E731
     app = ctx.app_config or {}
-    name = app.get("template") or app.get("space") or (output_meta or {}).get("Space")
-    if not name:
-        name = next((t[len("space-"):] for t in tags or [] if t.startswith("space-")), None)
+    app_name = text(app.get("template")) or text(app.get("space"))
+    declared = text((output_meta or {}).get("Space")) or next(
+        (t[len("space-"):] for t in tags or [] if isinstance(t, str) and t.startswith("space-")), None)
+    if app_name and declared and declared != app_name:
+        return None, f"comparison skipped: output space {declared} differs from template {app_name}"
+    name = app_name or declared
     if not name:
         return None, None
     if name not in TEMPLATES or name.endswith("_mask"):
