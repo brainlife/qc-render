@@ -68,3 +68,15 @@ def job(tmp_path):
                      "datatype_tags": ["acpc_aligned"], "keys": ["t1"]}]}))
     (val / "product.json").write_text(json.dumps({"errors": [], "warnings": [], "meta": {}}))
     return Job(tmp_path, staging, app, val)
+
+
+@pytest.fixture
+def templates(tmp_path_factory, monkeypatch):
+    """Synthetic files under the real template names, in a dir QC_TEMPLATE_DIR points at."""
+    from qc_render.templates import TEMPLATES
+    d = tmp_path_factory.mktemp("templates")
+    for name, fname in TEMPLATES.items():
+        img = ellipsoid(radii=(0.30, 0.37, 0.34), value=1.0) if name.endswith("_mask") else ellipsoid()
+        nib.save(img, d / fname)
+    monkeypatch.setenv("QC_TEMPLATE_DIR", str(d))
+    return d
