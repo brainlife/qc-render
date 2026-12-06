@@ -39,6 +39,21 @@ class Job:
     def qc_dir(self):
         return self.vdir / "secondary" / "qc"
 
+    def make_bet_like(self):
+        """FSL BET: the output is the input with the outside of the brain zeroed, on the same grid; no template."""
+        src = nib.load(self.staging_t1)
+        brain = ellipsoid(radii=(0.30, 0.37, 0.34), value=1.0, origin=(3.0, -4.0, 2.0)).get_fdata() > 0
+        nib.save(nib.Nifti1Image(src.get_fdata() * brain, src.affine), self.output_t1)
+        self.set_app_config(template=None)
+
+    def break_output(self, kind):
+        if kind == "4d":
+            nib.save(nib.Nifti1Image(np.ones((10, 10, 10, 3), np.float32), np.eye(4)), self.output_t1)
+        elif kind == "corrupt_gzip":
+            self.output_t1.write_bytes(self.output_t1.read_bytes()[:200])
+        elif kind == "zeros":
+            nib.save(nib.Nifti1Image(np.zeros((40, 40, 40), np.float32), np.eye(4)), self.output_t1)
+
     def set_app_config(self, **changes):
         p = self.app_dir / "config.json"
         cfg = json.loads(p.read_text())
@@ -56,7 +71,7 @@ def job(tmp_path):
     (staging / "ds1").mkdir(parents=True)
     (app / "output").mkdir(parents=True)
     val.mkdir()
-    nib.save(ellipsoid(), staging / "ds1" / "t1.nii.gz")
+    nib.save(ellipsoid(origin=(3.0, -4.0, 2.0)), staging / "ds1" / "t1.nii.gz")   # ACPC moves the head
     nib.save(ellipsoid(), app / "output" / "t1.nii.gz")
     (app / "config.json").write_text(json.dumps({
         "type": "T1", "template": "MNI152_1mm", "input": "../stagingtask/ds1/t1.nii.gz",

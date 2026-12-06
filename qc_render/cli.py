@@ -1,13 +1,10 @@
 """qc-render <datatype> <validator dir>: QC images for one output, after App jobs only. Always exits 0."""
 import sys
-from collections.abc import Callable
 from pathlib import Path
 
-from .context import Context, load_context
-from .qcjson import Item, add_warning, write_qc_json
-
-Renderer = Callable[[Context, Path], tuple[list[Item], list[str]]]
-RENDERERS: dict[str, Renderer] = {}
+from .context import load_context
+from .qcjson import add_warning, write_qc_json
+from .renderers import RENDERERS
 
 
 def main(argv: list[str] | None = None) -> int:
