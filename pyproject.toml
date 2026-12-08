@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "qc-render"
+version = "0.1.0"
+description = "Quality-control images and plots for brainlife.io validators"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+dependencies = ["nibabel>=5", "nilearn>=0.10", "numpy>=1.24", "matplotlib>=3.7", "scikit-image>=0.21"]
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[project.scripts]
+qc-render = "qc_render.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["qc_render*"]
